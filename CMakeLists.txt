@@ -23,7 +23,7 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-cmake_minimum_required(VERSION 3.10 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
 
 option(HPLMXP_VERBOSE_PRINT   "Enable printing to terminal during run" OFF)
 option(HPLMXP_PROGRESS_REPORT "Enable printing progess report to terminal during run" OFF)
@@ -36,9 +36,7 @@ option(HPLMXP_MPI_DIR  "Path to MPI library" ${CMAKE_CURRENT_SOURCE_DIR}/tpl/ope
 set(CMAKE_INSTALL_PREFIX "rocHPL-MxP" CACHE PATH "Install path prefix, prepended onto install directories")
 
 # CMake modules
-list(APPEND CMAKE_MODULE_PATH
-     ${CMAKE_CURRENT_SOURCE_DIR}/cmake
-     ${ROCM_PATH}/hip/cmake)
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
 # Set a default build type if none was specified
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -59,6 +57,9 @@ project(rochplmxp LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_HIP_STANDARD 17)
+set(CMAKE_HIP_STANDARD_REQUIRED ON)
+set(CMAKE_HIP_EXTENSIONS OFF)
 
 # Build options
 option(HPLMXP_DEBUG "Compile with modest debugging turned on" OFF)
@@ -70,6 +71,33 @@ include(cmake/Dependencies.cmake)
 
 # Setup version
 rocm_setup_version(VERSION 2.1.0)
+
+# GPU arch targets
+set(TARGETS "gfx900;gfx906")
+if(hip_VERSION VERSION_GREATER_EQUAL "3.7")
+  set(TARGETS "${TARGETS};gfx908")
+endif()
+if(hip_VERSION VERSION_GREATER_EQUAL "4.3")
+  set(TARGETS "${TARGETS};gfx90a")
+endif()
+if (hip_VERSION VERSION_GREATER_EQUAL "5.7")
+  set(TARGETS "${TARGETS};gfx942")
+endif()
+if (hip_VERSION VERSION_GREATER_EQUAL "6.5")
+  set(TARGETS "${TARGETS};gfx950")
+endif()
+
+# Must be set before enable_language(HIP), which otherwise defaults it to the GPUs of the build machine
+set(CMAKE_HIP_ARCHITECTURES "${TARGETS}" CACHE STRING "GPU architectures to compile device code for")
+
+# Naming the compiler keeps CMake from running hipconfig to search for one
+if(NOT DEFINED CMAKE_HIP_COMPILER AND NOT DEFINED ENV{HIPCXX})
+  find_program(AMDCLANGXX amdclang++
+               HINTS ${ROCM_PATH}/bin ${ROCM_PATH}/llvm/bin ${ROCM_PATH}/lib/llvm/bin
+               REQUIRED)
+  set(CMAKE_HIP_COMPILER ${AMDCLANGXX})
+endif()
+enable_language(HIP)
 
 # This option only works for make/nmake and the ninja generators, but no reason it shouldn't be on all the time
 # This tells cmake to create a compile_commands.json file that can be used with clang tooling or vim
@@ -83,45 +111,24 @@ file(GLOB_RECURSE rochplmxp_device_source RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "
 list(REMOVE_ITEM rochplmxp_source ${rochplmxp_device_source})
 
 # Flag source files as hip source files
-foreach(i ${rochplmxp_device_source})
-  set_source_files_properties(${i} PROPERTIES HIP_SOURCE_PROPERTY_FORMAT TRUE)
-endforeach()
+set_source_files_properties(${rochplmxp_device_source} PROPERTIES LANGUAGE HIP)
 
-# HIP flags workaround while target_compile_options does not work
-list(APPEND HIP_HIPCC_FLAGS "-Wno-unused-command-line-argument -fPIE")
-list(APPEND CMAKE_HOST_FLAGS "")
+set(DEVICE_FLAGS -Wno-unused-command-line-argument -fPIE)
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-  list(APPEND HIP_HIPCC_FLAGS "-g -ggdb")
-  list(APPEND CMAKE_HOST_FLAGS "-O0;-g")
+  list(APPEND DEVICE_FLAGS -g -ggdb)
+  set(HOST_FLAGS -O0 -g)
 else()
-  list(APPEND HIP_HIPCC_FLAGS "-O3 -march=native -ffp-contract=fast -ffast-math -funsafe-math-optimizations")
-  list(APPEND CMAKE_HOST_FLAGS "-O3;-march=native;-Wno-deprecated-declarations")
+  list(APPEND DEVICE_FLAGS -O3 -march=native -ffp-contract=fast -ffast-math -funsafe-math-optimizations)
+  set(HOST_FLAGS -O3 -march=native -Wno-deprecated-declarations)
 endif()
-
-# GPU arch targets
-set(TARGETS "gfx900;gfx906")
-if(HIP_VERSION VERSION_GREATER_EQUAL "3.7")
-  set(TARGETS "${TARGETS};gfx908")
-endif()
-if(HIP_VERSION VERSION_GREATER_EQUAL "4.3")
-  set(TARGETS "${TARGETS};gfx90a")
-endif()
-if (HIP_VERSION VERSION_GREATER_EQUAL "5.7")
-  set(TARGETS "${TARGETS};gfx942")
-endif()
-if (HIP_VERSION VERSION_GREATER_EQUAL "6.5")
-  set(TARGETS "${TARGETS};gfx950")
-endif()
-
-foreach(target ${TARGETS})
-  list(APPEND HIP_HIPCC_FLAGS "--offload-arch=${target}")
-endforeach()
 
 # Target executable
-hip_add_executable(rochplmxp ${rochplmxp_source} ${rochplmxp_device_source})
+add_executable(rochplmxp ${rochplmxp_source} ${rochplmxp_device_source})
 
-target_compile_options(rochplmxp PRIVATE ${CMAKE_HOST_FLAGS})
+target_compile_options(rochplmxp PRIVATE
+                       "$<$<COMPILE_LANGUAGE:CXX>:${HOST_FLAGS}>"
+                       "$<$<COMPILE_LANGUAGE:HIP>:${DEVICE_FLAGS}>")
 
 if(HPLMXP_DEBUG)
   target_compile_definitions(rochplmxp PRIVATE HPLMXP_DEBUG)
@@ -172,8 +179,6 @@ set_target_properties(rochplmxp PROPERTIES VERSION ${rochplmxp_VERSION})
 set_target_properties(rochplmxp PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 set_target_properties(rochplmxp PROPERTIES LINKER_LANGUAGE CXX)
-
-set_target_properties(rochplmxp PROPERTIES HIP_ARCHITECTURES "${DEFAULT_AMDGPU_TARGETS}")
 
 # # Configure a header file to pass the rocHPL-MxP version
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/include/hplmxp_version.hpp.in"
