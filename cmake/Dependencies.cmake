@@ -34,7 +34,6 @@ find_package(MPI REQUIRED)
 
 # Add some paths
 list(APPEND CMAKE_PREFIX_PATH ${ROCSOLVER_PATH} ${ROCBLAS_PATH} ${ROCM_PATH})
-list(APPEND CMAKE_MODULE_PATH ${ROCM_PATH}/lib/cmake/hip )
 
 if(HPLMXP_TRACING)
   find_library(ROCTRACER NAMES roctracer64
@@ -62,7 +61,9 @@ if(HPLMXP_TRACING)
 endif()
 
 # Find HIP package
-find_package(HIP REQUIRED)
+# Without HIP_PLATFORM, hip-config.cmake from older ROCm releases runs hipconfig to look it up
+set(HIP_PLATFORM "amd")
+find_package(hip CONFIG REQUIRED)
 
 # rocblas
 find_package(rocblas REQUIRED)
