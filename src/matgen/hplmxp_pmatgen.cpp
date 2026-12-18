@@ -263,10 +263,10 @@ void HPLMXP_Warmup(HPLMXP_T_grid&         grid,
                 LU.panels[1].ldu);
 
   HIP_CHECK(hipDeviceSynchronize());
-  HPLMXP_bcast(LU.panels[0].L, LU.panels[0].ldl * b, 0, grid.row_comm, algo.btopo);
-  HPLMXP_bcast(LU.panels[1].L, LU.panels[1].ldl * b, 0, grid.row_comm, algo.btopo);
-  HPLMXP_bcast(LU.panels[0].U, LU.panels[0].ldu * b, 0, grid.col_comm, algo.btopo);
-  HPLMXP_bcast(LU.panels[1].U, LU.panels[1].ldu * b, 0, grid.col_comm, algo.btopo);
+  HPLMXP_bcast_large(LU.panels[0].L, static_cast<size_t>(LU.panels[0].ldl) * b, 0, grid.row_comm, algo.btopo);
+  HPLMXP_bcast_large(LU.panels[1].L, static_cast<size_t>(LU.panels[1].ldl) * b, 0, grid.row_comm, algo.btopo);
+  HPLMXP_bcast_large(LU.panels[0].U, static_cast<size_t>(LU.panels[0].ldu) * b, 0, grid.col_comm, algo.btopo);
+  HPLMXP_bcast_large(LU.panels[1].U, static_cast<size_t>(LU.panels[1].ldu) * b, 0, grid.col_comm, algo.btopo);
 
   const fp32_t one   = 1.0;
   const fp32_t alpha = -1.0;

@@ -11,7 +11,7 @@ static __launch_bounds__(DIM_X* DIM_Y) __global__
                      const int n,
                      const U   alpha,
                      const T* __restrict__ A,
-                     const int lda,
+                     const size_t lda,
                      const U* __restrict__ x,
                      const int incx,
                      const U   beta,

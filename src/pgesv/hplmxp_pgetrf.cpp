@@ -316,7 +316,11 @@ void HPLMXP_pgetrf(HPLMXP_T_grid&         grid,
     }
     HPLMXP_TracingPush("L Bcast");
     HPLMXP_ptimer(HPLMXP_TIMING_LBCAST);
-    HPLMXP_bcast(next.L, next.ldl * b, rootcol, grid.row_comm, algo.btopo);
+    HPLMXP_bcast_large(next.L,
+                       static_cast<size_t>(next.ldl) * b,
+                       rootcol,
+                       grid.row_comm,
+                       algo.btopo);
     HPLMXP_ptimer(HPLMXP_TIMING_LBCAST);
     HPLMXP_TracingPop("L Bcast");
 
@@ -328,7 +332,11 @@ void HPLMXP_pgetrf(HPLMXP_T_grid&         grid,
     }
     HPLMXP_TracingPush("U Bcast");
     HPLMXP_ptimer(HPLMXP_TIMING_UBCAST);
-    HPLMXP_bcast(next.U, next.ldu * b, rootrow, grid.col_comm, algo.btopo);
+    HPLMXP_bcast_large(next.U,
+                       static_cast<size_t>(next.ldu) * b,
+                       rootrow,
+                       grid.col_comm,
+                       algo.btopo);
     HPLMXP_ptimer(HPLMXP_TIMING_UBCAST);
     HPLMXP_TracingPop("U Bcast");
 

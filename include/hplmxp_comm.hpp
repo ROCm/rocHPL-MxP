@@ -88,6 +88,9 @@ Mpi_type_wrappe<F> T2MPI<F>::type;
 
 template <typename T>
 int HPLMXP_bcast(T*, int, int, MPI_Comm, HPLMXP_T_TOP top);
+
+template <typename T>
+int HPLMXP_bcast_large(T*, size_t, int, MPI_Comm, HPLMXP_T_TOP top);
 template <typename T>
 int HPLMXP_bcast_1ring(T* SBUF, int SCOUNT, int ROOT, MPI_Comm COMM);
 template <typename T>

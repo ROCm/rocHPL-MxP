@@ -97,3 +97,27 @@ int HPLMXP_bcast(T*           SBUF,
 template int HPLMXP_bcast(double*, int, int, MPI_Comm, HPLMXP_T_TOP top);
 template int HPLMXP_bcast(float*, int, int, MPI_Comm, HPLMXP_T_TOP top);
 template int HPLMXP_bcast(__half*, int, int, MPI_Comm, HPLMXP_T_TOP top);
+
+template <typename T>
+int HPLMXP_bcast_large(T*           SBUF,
+                       size_t       SCOUNT,
+                       int          ROOT,
+                       MPI_Comm     COMM,
+                       HPLMXP_T_TOP top) {
+  /* Broadcast a buffer whose element count may exceed INT_MAX by splitting
+     it into pieces that fit an int count. */
+  const size_t piece = static_cast<size_t>(1) << 30;
+  while(SCOUNT > 0) {
+    const size_t n    = (SCOUNT < piece) ? SCOUNT : piece;
+    const int    ierr = HPLMXP_bcast(SBUF, static_cast<int>(n), ROOT, COMM, top);
+    if(ierr != HPLMXP_SUCCESS) return ierr;
+    SBUF += n;
+    SCOUNT -= n;
+  }
+  return HPLMXP_SUCCESS;
+}
+
+template int HPLMXP_bcast_large(double*, size_t, int, MPI_Comm, HPLMXP_T_TOP);
+template int HPLMXP_bcast_large(float*, size_t, int, MPI_Comm, HPLMXP_T_TOP);
+template int HPLMXP_bcast_large(__half*, size_t, int, MPI_Comm, HPLMXP_T_TOP);
+
